@@ -13,31 +13,33 @@ This project implements a simple AI-based captcha recognition system that detect
 ## Project Structure
 ```bash
 ├── sampleCaptchas
-│   ├── data            # Data for training CNN
-│   ├── input           # Input image folder
-│   ├── output          # Output txt folder
-│   ├── pred            # Predicted results txt folder
-│   ├── data_pred.csv   # Predicted results
-│   └── data.csv        # Data for training CNN summarized
-│
-├── captcha_model.pth   # Trained CNN model weights
-├── .gitignore
-├── main.ipynb
-└── README.md
+│   ├── data            # Character slices used for training
+│   ├── input           # Captcha images
+│   ├── output          # Correct text for each captcha
+│   ├── pred            # Example output of the Captcha class
+│   ├── data.csv        # Slice paths and labels
+│   └── data_pred.csv   # Predictions on the training slices
+├── captcha.py          # Model, preprocessing and the Captcha class
+├── main.ipynb          # Data preparation and training
+├── main.html           # HTML copy of the notebook
+├── evaluate.py         # Accuracy on unseen captchas
+├── test_captcha.py     # Tests
+├── captcha_model.pth   # Trained CNN weights
+└── requirements.txt
 ```
 
 ## Installation
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/featherineaugustus/Captcha-Detection
-   cd Captcha-Detection
-   ```
+```bash
+git clone https://github.com/featherineaugustus/Captcha-Detection
+cd Captcha-Detection
+pip install -r requirements.txt
+```
 
 ## Pipeline
-1. Load image.
+1. Load the 60 × 30 image in grayscale.
 2. Crop image on the top, bottom, left and right to only expose the 5 characters.
-3. Remove all pixels that are not black (background), and invert the colour back to BW.
-4. Slice the image into 5 equal parts (9 pixels width each).
+3. Threshold at 50, leaving black characters on white.
+4. Slice into 5 parts, 9 pixels wide (the last is 8).
 5. Perform character prediction for each of the 5 image parts.
 6. Combine the predicted characters in sequence back into a string.
 7. Return string as output.
@@ -56,28 +58,45 @@ This project implements a simple AI-based captcha recognition system that detect
     - For this work, we take all the provided data to train the model, as some characters only have a single count for training purposes.
         - However, if we were to use a smaller epoch, some characters may be predicted wrongly.
 
-2. Inference (see `main.ipynb`)
-    - Use the provided `Captcha` class at the end to predict the captcha text from an image:
+2. Inference
+
+   ```bash
+   python captcha.py sampleCaptchas/input/input01.jpg output.txt
+   ```
+
+   or from Python:
 
    ```python
-    from captcha import Captcha
+   from captcha import Captcha
 
-    captcha = Captcha(model_path='captcha_model.pth')
-    predicted_text = captcha('images/input01.jpg', 'pred/output01.txt')
-    print("Predicted captcha:", predicted_text)
-    ```
+   captcha = Captcha(model_path='captcha_model.pth')
+   print(captcha('sampleCaptchas/input/input01.jpg', 'output.txt'))
+   ```
 
 ## Code Explanation
-- `Captcha` class: Handles loading the model, image preprocessing, slicing the image into characters, and predicting each character.
-- `CNN_Model`: The CNN architecture used for character classification.
-- `crop_image` and `slice_left_to_right`: Utility functions for image cropping and segmentation.
-- `predict_character`: Method to predict single characters from image slices.
+All in `captcha.py`:
+- `CNN_Model`: the CNN used for character classification.
+- `load_characters`: reads, crops, thresholds and slices a captcha.
+- `Captcha`: loads the model once, predicts a captcha and writes the text to a file.
 
 ## Evaluation
-- Accuracy can be computed by comparing predicted captcha texts against ground truth labels.
-    - In this case, we obtained an accuracy of 100%, but then it may be because it is overfitted.
-- Use the provided CSV logs and utility scripts to analyse incorrect predictions.
-- While we know that the model is overfitted to the training set now, but as the formatting of the characters is always the same, it is alright.
+
+| Measured on | Characters | Whole captchas |
+|---|---|---|
+| Training images (saved model) | 100% | 26 of 26 |
+| Unseen captchas (leave one out) | 95.4% (124 of 130) | 80.8% (21 of 26) |
+
+The 100% figure only shows that the model memorised its training data. The second row is the better guide: `python evaluate.py` trains 26 models, each without one captcha, and tests on the one left out. It uses one random seed, so expect some variation.
+
+Some characters appear only once, so they have no training example when their captcha is left out (4 such cases). The sample set is very small.
+
+```bash
+python -m unittest -v    # tests
+python evaluate.py       # leave-one-out accuracy
+```
+
+## Scope
+A learning exercise for one fixed, simple captcha style. It will not read other styles. Only use it where you have permission.
 
 ## Future Work
 - Extend to handle variable-length captchas, symbols, and other language characters.
